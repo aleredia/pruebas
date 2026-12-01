@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Dataset semilla para las pruebas de integración de UsuarioServicio.
+    DBUnit cargará estas filas en la tabla Usuario antes de cada test
+    y las eliminará al terminar (modo CLEAN_INSERT).
+-->
+<dataset>
+    <Usuario id="1" nombre="Ana López"   email="ana@example.com"  password="pass1234" />
+    <Usuario id="2" nombre="Carlos Ruiz" email="carlos@example.com" password="claveSecreta" />
+</dataset>

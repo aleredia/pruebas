@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Estado esperado de la tabla Usuario después de ejecutar createUser (camino feliz).
+    En la prueba se ignora la columna id porque MySQL la genera con AUTO_INCREMENT.
+-->
+<dataset>
+    <Usuario id="1" nombre="Ana López"    email="ana@example.com"    password="pass1234" />
+    <Usuario id="2" nombre="Carlos Ruiz"  email="carlos@example.com" password="claveSecreta" />
+    <Usuario id="3" nombre="Luis Mendoza" email="luis@example.com"   password="password99" />
+</dataset>

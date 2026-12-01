@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Estado esperado de la tabla Usuario después de ejecutar deleteUser (camino feliz).
+-->
+<dataset>
+    <Usuario id="2" nombre="Carlos Ruiz" email="carlos@example.com" password="claveSecreta" />
+</dataset>

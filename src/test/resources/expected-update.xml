@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Estado esperado de la tabla Usuario después de ejecutar updateUser (camino feliz).
+-->
+<dataset>
+    <Usuario id="1" nombre="Ana Maria Lopez" email="ana@example.com"    password="nuevaClave99" />
+    <Usuario id="2" nombre="Carlos Ruiz"     email="carlos@example.com" password="claveSecreta" />
+</dataset>

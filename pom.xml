@@ -66,6 +66,30 @@
   <artifactId>mysql-connector-j</artifactId>
   <version>9.1.0</version>
 </dependency>
+
+<!-- DBUnit para pruebas de integración con base de datos -->
+<dependency>
+  <groupId>org.dbunit</groupId>
+  <artifactId>dbunit</artifactId>
+  <version>2.7.3</version>
+  <scope>test</scope>
+</dependency>
+
+<!-- JUnit 4 requerido por DBTestCase (DBUnit depende de JUnit 4) -->
+<dependency>
+  <groupId>junit</groupId>
+  <artifactId>junit</artifactId>
+  <version>4.13.2</version>
+  <scope>test</scope>
+</dependency>
+
+<!-- SLF4J requerido por DBUnit para logging -->
+<dependency>
+  <groupId>org.slf4j</groupId>
+  <artifactId>slf4j-simple</artifactId>
+  <version>2.0.16</version>
+  <scope>test</scope>
+</dependency>
   </dependencies>
 
   <build>
