@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Registro esperado al buscar por email ("ana@example.com") en la tabla Usuario.
+-->
+<dataset>
+    <Usuario id="1" nombre="Ana López" email="ana@example.com" password="pass1234" />
+</dataset>
+

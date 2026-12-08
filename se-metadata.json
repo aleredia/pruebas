@@ -1,0 +1,16 @@
+{
+  "browsers": [],
+  "drivers": [],
+  "stats": [
+    {
+      "browser": "chrome",
+      "browser_version": "",
+      "os": "windows",
+      "arch": "x86_64",
+      "lang": "java",
+      "selenium_version": "4.54",
+      "stats_ttl": 1796696117
+    }
+  ],
+  "cached_assets": []
+}

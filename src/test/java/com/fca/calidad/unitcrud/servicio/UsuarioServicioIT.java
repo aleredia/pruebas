@@ -96,15 +96,13 @@ public class UsuarioServicioIT extends DBTestCase {
         return new DatabaseConnection(conn);
     }
 
-    // ── Método auxiliar: cuenta los registros reales en la tabla Usuario ───────
-    private int contarUsuariosEnBD() throws Exception {
-        IDatabaseConnection dbConn = getDBUnitConnection();
-        try {
-            IDataSet dbDataSet = dbConn.createDataSet();
-            ITable tabla = dbDataSet.getTable("Usuario");
-            return tabla.getRowCount();
-        } finally {
-            dbConn.close();
+    // ── Método auxiliar: compara un ITable real con el XML esperado ───────────
+    private void compararConXml(ITable tablaReal, String xmlEsperado, String... columnasIgnoradas) throws Exception {
+        ITable tablaEsperada = cargarDataSet(xmlEsperado).getTable("Usuario");
+        if (columnasIgnoradas.length > 0) {
+            Assertion.assertEqualsIgnoreCols(tablaEsperada, tablaReal, columnasIgnoradas);
+        } else {
+            Assertion.assertEquals(tablaEsperada, tablaReal);
         }
     }
 
@@ -113,13 +111,18 @@ public class UsuarioServicioIT extends DBTestCase {
         IDatabaseConnection dbConn = getDBUnitConnection();
         try {
             ITable tablaReal = dbConn.createDataSet().getTable("Usuario");
-            ITable tablaEsperada = cargarDataSet(xmlEsperado).getTable("Usuario");
+            compararConXml(tablaReal, xmlEsperado, columnasIgnoradas);
+        } finally {
+            dbConn.close();
+        }
+    }
 
-            if (columnasIgnoradas.length > 0) {
-                Assertion.assertEqualsIgnoreCols(tablaEsperada, tablaReal, columnasIgnoradas);
-            } else {
-                Assertion.assertEquals(tablaEsperada, tablaReal);
-            }
+    // ── Método auxiliar: compara una consulta SQL real con un XML esperado ────
+    private void assertConsultaUsuarioIgualA(String sqlQuery, String xmlEsperado) throws Exception {
+        IDatabaseConnection dbConn = getDBUnitConnection();
+        try {
+            ITable tablaReal = dbConn.createQueryTable("Usuario", sqlQuery);
+            compararConXml(tablaReal, xmlEsperado);
         } finally {
             dbConn.close();
         }
@@ -173,23 +176,103 @@ public class UsuarioServicioIT extends DBTestCase {
         assertNotNull("Debe retornar el usuario existente", resultado);
         assertEquals("El email debe ser el ya registrado", email, resultado.getEmail());
 
-        // Assert: la BD sigue teniendo exactamente 2 usuarios (no se duplicó)
-        assertEquals("No debe haberse insertado un duplicado", 2, contarUsuariosEnBD());
+        // Assert: la BD sigue idéntica al dataset semilla (no se duplicó)
+        assertTablaUsuarioIgualA("dataset-usuario.xml");
     }
 
     /**
-     * Find All: retorna todos los usuarios almacenados en la BD.
+     * Find By Email (camino feliz): busca un usuario existente por correo
+     * y verifica tanto el objeto retornado como la fila real contra expected-find-by-email.xml.
+     */
+    public void testFindUserByEmail_caminoFeliz() throws Exception {
+
+        // Arrange
+        String email = "ana@example.com";
+
+        // Act
+        Usuario encontrado = servicio.findUserByEmail(email);
+
+        // Assert: el objeto retornado coincide con expected-find-by-email.xml
+        ITable tablaEsperada = cargarDataSet("expected-find-by-email.xml").getTable("Usuario");
+        assertNotNull("Debe encontrar el usuario con email " + email, encontrado);
+        assertEquals("El id debe coincidir con el XML",
+                tablaEsperada.getValue(0, "id"), String.valueOf(encontrado.getId()));
+        assertEquals("El nombre debe coincidir con el XML",
+                tablaEsperada.getValue(0, "nombre"), encontrado.getNombre());
+        assertEquals("El email debe coincidir con el XML",
+                tablaEsperada.getValue(0, "email"), encontrado.getEmail());
+        assertEquals("El password debe coincidir con el XML",
+                tablaEsperada.getValue(0, "password"), encontrado.getPassword());
+
+        // Assert: la consulta real en BD coincide con expected-find-by-email.xml
+        assertConsultaUsuarioIgualA(
+                "SELECT id, nombre, email, password FROM Usuario WHERE email = 'ana@example.com'",
+                "expected-find-by-email.xml");
+    }
+
+    /**
+     * Find By Email (usuario no existe): retorna null y mantiene intacta la BD.
+     */
+    public void testFindUserByEmail_noExiste() throws Exception {
+
+        // Act
+        Usuario encontrado = servicio.findUserByEmail("noexiste@example.com");
+
+        // Assert
+        assertNull("Debe retornar null si el email no está registrado", encontrado);
+        assertTablaUsuarioIgualA("dataset-usuario.xml");
+    }
+
+    /**
+     * Find All: retorna todos los usuarios almacenados en la BD y coincide con dataset-usuario.xml.
      */
     public void testFindAllUsers() throws Exception {
 
         // Act
         List<Usuario> usuarios = servicio.findAllUsers();
 
-        // Assert: coincide con los 2 usuarios del dataset semilla
+        // Assert: la lista retornada coincide con los registros de dataset-usuario.xml
+        ITable tablaEsperada = cargarDataSet("dataset-usuario.xml").getTable("Usuario");
         assertNotNull("La lista no debe ser null", usuarios);
-        assertEquals("Debe retornar los 2 usuarios de la BD", 2, usuarios.size());
-        assertEquals("El primer usuario debe ser Ana López", "Ana López", usuarios.get(0).getNombre());
-        assertEquals("El segundo usuario debe ser Carlos Ruiz", "Carlos Ruiz", usuarios.get(1).getNombre());
+        assertEquals("Debe retornar la misma cantidad de usuarios que el XML",
+                tablaEsperada.getRowCount(), usuarios.size());
+
+        for (int i = 0; i < usuarios.size(); i++) {
+            assertEquals("El id en fila " + i + " debe coincidir con el XML",
+                    tablaEsperada.getValue(i, "id"), String.valueOf(usuarios.get(i).getId()));
+            assertEquals("El nombre en fila " + i + " debe coincidir con el XML",
+                    tablaEsperada.getValue(i, "nombre"), usuarios.get(i).getNombre());
+            assertEquals("El email en fila " + i + " debe coincidir con el XML",
+                    tablaEsperada.getValue(i, "email"), usuarios.get(i).getEmail());
+            assertEquals("El password en fila " + i + " debe coincidir con el XML",
+                    tablaEsperada.getValue(i, "password"), usuarios.get(i).getPassword());
+        }
+
+        // Assert: la tabla real en BD coincide con dataset-usuario.xml
+        assertTablaUsuarioIgualA("dataset-usuario.xml");
+    }
+
+    /**
+     * Update Password (camino feliz): actualiza únicamente la password de un usuario existente
+     * conservando su nombre y verifica el estado de la BD contra expected-update-password.xml.
+     */
+    public void testUpdatePassword_caminoFeliz() throws Exception {
+
+        // Arrange: usuario id=1 existe en el dataset ("Ana López", "ana@example.com", "pass1234")
+        String nuevaPassword = "nuevaPass88";
+        Usuario cambioPassword = new Usuario(null, "ana@example.com", nuevaPassword, 1);
+
+        // Act
+        Usuario actualizado = servicio.updateUser(cambioPassword);
+
+        // Assert: conserva el nombre y actualiza la password
+        assertNotNull("El usuario actualizado no debe ser null", actualizado);
+        assertEquals("El id debe mantenerse", 1, actualizado.getId());
+        assertEquals("El nombre existente debe conservarse", "Ana López", actualizado.getNombre());
+        assertEquals("La password debe haberse actualizado", nuevaPassword, actualizado.getPassword());
+
+        // Assert: verificar directamente contra expected-update-password.xml mediante DBUnit
+        assertTablaUsuarioIgualA("expected-update-password.xml");
     }
 
     /**
@@ -233,6 +316,7 @@ public class UsuarioServicioIT extends DBTestCase {
         } catch (IllegalArgumentException e) {
             assertTrue("El mensaje debe indicar el id inexistente",
                     e.getMessage().contains("999"));
+            assertTablaUsuarioIgualA("dataset-usuario.xml");
         }
     }
 
@@ -262,6 +346,6 @@ public class UsuarioServicioIT extends DBTestCase {
 
         // Assert
         assertFalse("deleteUser debe retornar false si el usuario no existe", eliminado);
-        assertEquals("Deben seguir los 2 usuarios en la BD", 2, contarUsuariosEnBD());
+        assertTablaUsuarioIgualA("dataset-usuario.xml");
     }
 }
