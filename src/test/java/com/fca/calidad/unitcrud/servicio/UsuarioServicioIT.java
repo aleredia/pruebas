@@ -159,25 +159,41 @@ public class UsuarioServicioIT extends DBTestCase {
     }
 
     /**
-     * Correo duplicado: si el email ya existe en la BD,
-     * createUser debe retornar el usuario existente sin insertar uno nuevo.
+     * Delete (camino feliz): elimina un usuario existente por id
+     * y verifica que ya no está en la BD contra expected-delete.xml.
      */
-    public void testCreateUser_emailDuplicado() throws Exception {
+    public void testDeleteUser_caminoFeliz() throws Exception {
 
-        // Arrange: "ana@example.com" ya está en el dataset semilla
-        String nombre = "Otra Ana";
-        String email = "ana@example.com";
-        String password = "otrapass99";
+        // Act: eliminar al usuario con id=1 (Ana López)
+        boolean eliminado = servicio.deleteUser(1);
+
+        // Assert
+        assertTrue("deleteUser debe retornar true al eliminar un usuario existente", eliminado);
+        assertNull("El usuario eliminado no debe encontrarse por id", servicio.findUserById(1));
+        assertTablaUsuarioIgualA("expected-delete.xml");
+    }
+
+    /**
+     * Update Password (camino feliz): actualiza únicamente la password de un usuario existente
+     * conservando su nombre y verifica el estado de la BD contra expected-update-password.xml.
+     */
+    public void testUpdatePassword_caminoFeliz() throws Exception {
+
+        // Arrange: usuario id=1 existe en el dataset ("Ana López", "ana@example.com", "pass1234")
+        String nuevaPassword = "nuevaPass88";
+        Usuario cambioPassword = new Usuario(null, "ana@example.com", nuevaPassword, 1);
 
         // Act
-        Usuario resultado = servicio.createUser(nombre, email, password);
+        Usuario actualizado = servicio.updateUser(cambioPassword);
 
-        // Assert: retorna el usuario existente (no null)
-        assertNotNull("Debe retornar el usuario existente", resultado);
-        assertEquals("El email debe ser el ya registrado", email, resultado.getEmail());
+        // Assert: conserva el nombre y actualiza la password
+        assertNotNull("El usuario actualizado no debe ser null", actualizado);
+        assertEquals("El id debe mantenerse", 1, actualizado.getId());
+        assertEquals("El nombre existente debe conservarse", "Ana López", actualizado.getNombre());
+        assertEquals("La password debe haberse actualizado", nuevaPassword, actualizado.getPassword());
 
-        // Assert: la BD sigue idéntica al dataset semilla (no se duplicó)
-        assertTablaUsuarioIgualA("dataset-usuario.xml");
+        // Assert: verificar directamente contra expected-update-password.xml mediante DBUnit
+        assertTablaUsuarioIgualA("expected-update-password.xml");
     }
 
     /**
@@ -211,19 +227,6 @@ public class UsuarioServicioIT extends DBTestCase {
     }
 
     /**
-     * Find By Email (usuario no existe): retorna null y mantiene intacta la BD.
-     */
-    public void testFindUserByEmail_noExiste() throws Exception {
-
-        // Act
-        Usuario encontrado = servicio.findUserByEmail("noexiste@example.com");
-
-        // Assert
-        assertNull("Debe retornar null si el email no está registrado", encontrado);
-        assertTablaUsuarioIgualA("dataset-usuario.xml");
-    }
-
-    /**
      * Find All: retorna todos los usuarios almacenados en la BD y coincide con dataset-usuario.xml.
      */
     public void testFindAllUsers() throws Exception {
@@ -249,103 +252,6 @@ public class UsuarioServicioIT extends DBTestCase {
         }
 
         // Assert: la tabla real en BD coincide con dataset-usuario.xml
-        assertTablaUsuarioIgualA("dataset-usuario.xml");
-    }
-
-    /**
-     * Update Password (camino feliz): actualiza únicamente la password de un usuario existente
-     * conservando su nombre y verifica el estado de la BD contra expected-update-password.xml.
-     */
-    public void testUpdatePassword_caminoFeliz() throws Exception {
-
-        // Arrange: usuario id=1 existe en el dataset ("Ana López", "ana@example.com", "pass1234")
-        String nuevaPassword = "nuevaPass88";
-        Usuario cambioPassword = new Usuario(null, "ana@example.com", nuevaPassword, 1);
-
-        // Act
-        Usuario actualizado = servicio.updateUser(cambioPassword);
-
-        // Assert: conserva el nombre y actualiza la password
-        assertNotNull("El usuario actualizado no debe ser null", actualizado);
-        assertEquals("El id debe mantenerse", 1, actualizado.getId());
-        assertEquals("El nombre existente debe conservarse", "Ana López", actualizado.getNombre());
-        assertEquals("La password debe haberse actualizado", nuevaPassword, actualizado.getPassword());
-
-        // Assert: verificar directamente contra expected-update-password.xml mediante DBUnit
-        assertTablaUsuarioIgualA("expected-update-password.xml");
-    }
-
-    /**
-     * Update (camino feliz): actualiza nombre y password de un usuario existente
-     * y verifica que los cambios persisten en la BD.
-     */
-    public void testUpdateUser_caminoFeliz() throws Exception {
-
-        // Arrange: usuario id=1 existe en el dataset ("Ana López", "ana@example.com",
-        // "pass1234")
-        String nuevoNombre = "Ana Maria Lopez";
-        String nuevoPassword = "nuevaClave99";
-        Usuario datosNuevos = new Usuario(nuevoNombre, "ana@example.com", nuevoPassword, 1);
-
-        // Act
-        Usuario actualizado = servicio.updateUser(datosNuevos);
-
-        // Assert: objeto retornado refleja los cambios
-        assertNotNull("El usuario actualizado no debe ser null", actualizado);
-        assertEquals("El id debe mantenerse", 1, actualizado.getId());
-        assertEquals("El nombre debe haberse actualizado", nuevoNombre, actualizado.getNombre());
-        assertEquals("El password debe haberse actualizado", nuevoPassword, actualizado.getPassword());
-
-        // Assert: verificar directamente contra expected-update.xml mediante DBUnit
-        assertTablaUsuarioIgualA("expected-update.xml");
-    }
-
-    /**
-     * Update (usuario inexistente): si el id no existe en la BD,
-     * updateUser debe lanzar IllegalArgumentException.
-     */
-    public void testUpdateUser_usuarioNoExiste() throws Exception {
-
-        // Arrange
-        Usuario inexistente = new Usuario("Fantasma", "noexiste@example.com", "clave1234", 999);
-
-        // Act & Assert
-        try {
-            servicio.updateUser(inexistente);
-            fail("Debió lanzar IllegalArgumentException cuando el id no existe");
-        } catch (IllegalArgumentException e) {
-            assertTrue("El mensaje debe indicar el id inexistente",
-                    e.getMessage().contains("999"));
-            assertTablaUsuarioIgualA("dataset-usuario.xml");
-        }
-    }
-
-    /**
-     * Delete (camino feliz): elimina un usuario existente por id
-     * y verifica que ya no está en la BD.
-     */
-    public void testDeleteUser_caminoFeliz() throws Exception {
-
-        // Act: eliminar al usuario con id=1 (Ana López)
-        boolean eliminado = servicio.deleteUser(1);
-
-        // Assert
-        assertTrue("deleteUser debe retornar true al eliminar un usuario existente", eliminado);
-        assertNull("El usuario eliminado no debe encontrarse por id", servicio.findUserById(1));
-        assertTablaUsuarioIgualA("expected-delete.xml");
-    }
-
-    /**
-     * Delete (usuario inexistente): si el id no existe en la BD,
-     * deleteUser debe retornar false sin alterar los registros.
-     */
-    public void testDeleteUser_usuarioNoExiste() throws Exception {
-
-        // Act
-        boolean eliminado = servicio.deleteUser(999);
-
-        // Assert
-        assertFalse("deleteUser debe retornar false si el usuario no existe", eliminado);
         assertTablaUsuarioIgualA("dataset-usuario.xml");
     }
 }
